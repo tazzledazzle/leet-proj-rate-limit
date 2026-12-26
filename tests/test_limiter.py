@@ -79,21 +79,47 @@ def test_snapshot(limiter, clock):
     assert row.reset_after == pytest.approx(1)
 
 
-def test_eviction_keeps_statistics(limiter, clock, monkeypatch):
-    limiter.acquire("a", "chat")
-    limiter.acquire("b", "embed")
-    clock.advance(5)  # chat has refilled; embed is still inside its window
-    seen = []
+def evicting_limiter(clock, **kwargs):
+    return RateLimiter(
+        {
+            "fast": TokenBucketConfig(capacity=2, refill_rate=1),
+            "slow": SlidingWindowConfig(limit=2, window_seconds=1000),
+        },
+        clock=clock,
+        **kwargs,
+    )
 
-    def evict_if_full(*, is_idle, idle_seconds):
-        seen.append(idle_seconds)
-        return is_idle
 
-    monkeypatch.setattr(limiter, "should_evict", evict_if_full)
-    assert limiter.evict_idle() == 1
-    assert seen == [5, 5]
-    assert limiter.stats().allowed == 2
-    assert [row.remaining for row in limiter.snapshot()] == [2, 2]
+def test_evicts_only_full_and_unused_keys(clock):
+    limiter = evicting_limiter(clock, idle_ttl=100, sweep_interval=10_000)
+    limiter.acquire("a", "fast")
+    limiter.acquire("a", "slow", 2)
+    clock.advance(99)
+    assert limiter.evict_idle() == 0  # full, but used too recently
+    clock.advance(1)
+    assert limiter.evict_idle() == 1  # "slow" has not recovered
+    assert not limiter.acquire("a", "slow").allowed
+    assert limiter.stats().total == 3
+    assert [row.remaining for row in limiter.snapshot()] == [2, 0]
+
+
+def test_requests_trigger_the_sweep_once_per_interval(clock):
+    limiter = evicting_limiter(clock, idle_ttl=5, sweep_interval=60)
+    limiter.acquire("old", "fast")
+    clock.advance(59)
+    limiter.acquire("new", "fast")
+    assert ("old", "fast") in limiter._entries
+    clock.advance(1)
+    limiter.acquire("new", "fast")
+    assert list(limiter._entries) == [("new", "fast")]
+    assert limiter.stats("old").allowed == 1
+
+
+@pytest.mark.parametrize("name", ["idle_ttl", "sweep_interval"])
+@pytest.mark.parametrize("bad", [-1, float("nan"), float("inf")])
+def test_invalid_eviction_settings(name, bad):
+    with pytest.raises(ValueError):
+        RateLimiter(**{name: bad})
 
 
 @pytest.fixture

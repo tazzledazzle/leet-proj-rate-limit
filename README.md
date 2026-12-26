@@ -83,6 +83,15 @@ it can spend any client's capacity, so do not expose it to a network.
 Pass `default=<config>` to `RateLimiter` to cover resources that are not listed. Without a default,
 an unlisted resource raises `UnknownResourceError`.
 
+### Idle-state eviction
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `idle_ttl` | 600 | Seconds a key must be unused, and at full capacity, before it is dropped |
+| `sweep_interval` | 60 | Minimum seconds between sweeps, which run during `acquire` |
+
+Eviction never grants a client extra capacity. `evict_idle()` runs a sweep on demand.
+
 ### Decision fields
 
 | Field | Meaning |
@@ -108,9 +117,8 @@ an unlisted resource raises `UnknownResourceError`.
 
 - State lives in one process. Multiple gateway instances each enforce their own limits.
 - State is lost on restart.
-- Memory grows with the number of distinct `(client, resource)` pairs. An eviction hook
-  (`RateLimiter.evict_idle`) exists, but its policy (`should_evict`) is not implemented yet, and
-  statistics are retained even for evicted keys.
+- Statistics are kept for every `(client, resource)` pair ever seen, so memory still grows slowly
+  with the number of distinct pairs. No idle state is freed while there is no traffic.
 - Client IDs are trusted as given. A real gateway should derive them from authentication.
 
 ## Development

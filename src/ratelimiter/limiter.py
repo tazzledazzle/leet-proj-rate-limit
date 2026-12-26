@@ -1,5 +1,6 @@
 """Thread-safe rate limiter keyed by (client, resource)."""
 
+import math
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -26,6 +27,10 @@ class RateLimiter:
 
     One lock guards all shared state, so a decision and its statistics are
     updated atomically and aggregate reads see a consistent snapshot.
+
+    State for a key that is back at full capacity and has been unused for
+    `idle_ttl` seconds is discarded. The sweep runs inside `acquire`, at most
+    once every `sweep_interval` seconds. Statistics are kept.
     """
 
     def __init__(
@@ -34,10 +39,18 @@ class RateLimiter:
         *,
         default: StrategyConfig | None = None,
         clock: Callable[[], float] = time.monotonic,
+        idle_ttl: float = 600.0,
+        sweep_interval: float = 60.0,
     ) -> None:
+        for name, value in (("idle_ttl", idle_ttl), ("sweep_interval", sweep_interval)):
+            if not (math.isfinite(value) and value >= 0):
+                raise ValueError(f"{name} must be a non-negative finite number, got {value!r}")
         self._resources = dict(resources or {})
         self._default = default
         self._clock = clock
+        self._idle_ttl = idle_ttl
+        self._sweep_interval = sweep_interval
+        self._last_sweep = clock()
         self._lock = threading.Lock()
         self._entries: dict[Key, _Entry] = {}
         self._stats: dict[Key, Stats] = {}
@@ -61,6 +74,8 @@ class RateLimiter:
         with self._lock:
             # Read the clock under the lock so timestamps never go backwards.
             now = self._clock()
+            if now - self._last_sweep >= self._sweep_interval:
+                self._evict(now)
             entry = self._entries.get(key)
             if entry is None:
                 entry = self._entries[key] = _Entry(config.create(now), now)
@@ -102,28 +117,20 @@ class RateLimiter:
                 )
             return result
 
-    def should_evict(self, *, is_idle: bool, idle_seconds: float) -> bool:
-        """Decide whether to discard the limiter state for one key.
-
-        `is_idle` is True when the key is back to full capacity, so dropping it
-        cannot change any future decision. `idle_seconds` is the time since the
-        key's last request. Statistics are kept either way.
-        """
-        # TODO(rl-7tg.12): choose the eviction policy. Until then, keep everything.
-        return False
-
     def evict_idle(self) -> int:
-        """Drop state for keys chosen by should_evict; return how many."""
+        """Run an eviction sweep now; return how many keys were dropped."""
         with self._lock:
-            now = self._clock()
-            doomed = [
-                key
-                for key, entry in self._entries.items()
-                if self.should_evict(
-                    is_idle=entry.state.reset_after(now) == 0.0,
-                    idle_seconds=now - entry.last_seen,
-                )
-            ]
-            for key in doomed:
-                del self._entries[key]
-            return len(doomed)
+            return self._evict(self._clock())
+
+    def _evict(self, now: float) -> int:
+        """Drop fully recovered, unused state. The caller must hold the lock."""
+        self._last_sweep = now
+        # A full key behaves exactly like a new one, so no client gains capacity.
+        doomed = [
+            key
+            for key, entry in self._entries.items()
+            if now - entry.last_seen >= self._idle_ttl and entry.state.reset_after(now) == 0.0
+        ]
+        for key in doomed:
+            del self._entries[key]
+        return len(doomed)
