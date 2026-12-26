@@ -1,0 +1,14 @@
+{% macro decision_card(decision) %}
+<div class="card {{ 'allowed' if decision.allowed else 'rejected' }}" role="status">
+  <strong>{{ "Accepted" if decision.allowed else "Rejected" }}</strong>
+  <div>Remaining: {{ decision.remaining }}</div>
+  {% if not decision.allowed %}
+    {% if decision.retry_after is none %}
+      <div>This cost exceeds total capacity and can never be admitted.</div>
+    {% else %}
+      <div>Retry after: {{ "%.2f"|format(decision.retry_after) }}s</div>
+    {% endif %}
+  {% endif %}
+  <div>Full capacity in: {{ "%.2f"|format(decision.reset_after) }}s</div>
+</div>
+{% endmacro %}

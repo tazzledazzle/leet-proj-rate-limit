@@ -66,3 +66,7 @@
 # - github.token    → use GITHUB_TOKEN env var instead
 
 sync.remote: "git+https://github.com/tazzledazzle/leet-proj-rate-limit.git"
+export:
+    auto: true
+dolt:
+    auto-push: false

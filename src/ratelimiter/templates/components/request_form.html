@@ -1,0 +1,12 @@
+{% macro request_form(resources) %}
+<form method="post" action="/request">
+  <label>Client ID <input name="client_id" required maxlength="64"></label>
+  <label>Resource
+    <select name="resource">
+      {% for resource in resources %}<option value="{{ resource }}">{{ resource }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Cost <input name="cost" type="number" min="1" value="1" required></label>
+  <button type="submit">Send request</button>
+</form>
+{% endmacro %}

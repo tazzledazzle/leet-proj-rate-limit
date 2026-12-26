@@ -1,0 +1,3 @@
+{% macro capacity_meter(remaining, capacity) %}
+<meter min="0" max="{{ capacity }}" value="{{ remaining }}"></meter> {{ remaining }}/{{ capacity }}
+{% endmacro %}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LLM Rate Limiter{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #ddd; padding: .4rem .6rem; text-align: left; }
+    form { display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
+    label { display: flex; flex-direction: column; font-size: .85rem; }
+    .card { border-left: .4rem solid; padding: .5rem 1rem; margin: 1rem 0; }
+    .allowed { border-color: #2e7d32; background: #eef7ee; }
+    .rejected { border-color: #c62828; background: #fdefef; }
+  </style>
+</head>
+<body>
+  <h1>LLM Rate Limiter</h1>
+  {% block content %}{% endblock %}
+</body>
+</html>

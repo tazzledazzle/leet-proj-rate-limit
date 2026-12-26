@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components/request_form.html" import request_form %}
+{% from "components/decision_card.html" import decision_card %}
+{% from "components/stats_table.html" import stats_table %}
+
+{% block content %}
+  {{ request_form(resources) }}
+  {% if error %}<div class="card rejected" role="alert">{{ error }}</div>{% endif %}
+  {% if decision %}{{ decision_card(decision) }}{% endif %}
+
+  <h2>Totals</h2>
+  <p>{{ totals.total }} requests: {{ totals.allowed }} allowed ({{ totals.units_allowed }} units),
+     {{ totals.rejected }} rejected ({{ totals.units_rejected }} units)</p>
+
+  <h2>Clients</h2>
+  {{ stats_table(rows) }}
+{% endblock %}

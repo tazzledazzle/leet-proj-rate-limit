@@ -1,0 +1,25 @@
+{% from "components/capacity_meter.html" import capacity_meter %}
+
+{% macro stats_table(rows) %}
+{% if rows %}
+<table>
+  <thead>
+    <tr><th>Client</th><th>Resource</th><th>Capacity</th><th>Full in</th><th>Allowed</th><th>Rejected</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.client_id }}</td>
+      <td>{{ row.resource }}</td>
+      <td>{{ capacity_meter(row.remaining, row.capacity) }}</td>
+      <td>{{ "%.1f"|format(row.reset_after) }}s</td>
+      <td>{{ row.stats.allowed }}</td>
+      <td>{{ row.stats.rejected }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No requests yet.</p>
+{% endif %}
+{% endmacro %}
