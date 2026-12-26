@@ -4,6 +4,8 @@ A thread-safe, in-memory rate limiter for an LLM API gateway where multiple clie
 resources. It offers Sliding Window and Token Bucket strategies, keeps independent state per client
 and resource, and ships with a small Jinja2 dashboard for trying it out.
 
+See the [problem statement](docs/problem-statement.md) for the criteria this project addresses.
+
 ## Contents
 
 - [Features](#features)
@@ -117,6 +119,7 @@ Eviction never grants a client extra capacity. `evict_idle()` runs a sweep on de
 
 - State lives in one process. Multiple gateway instances each enforce their own limits.
 - State is lost on restart.
+- Limits apply per client. There is no combined cap on a resource across all clients.
 - Statistics are kept for every `(client, resource)` pair ever seen, so memory still grows slowly
   with the number of distinct pairs. No idle state is freed while there is no traffic.
 - Client IDs are trusted as given. A real gateway should derive them from authentication.
@@ -143,6 +146,7 @@ src/ratelimiter/
   web.py          # Flask app
   templates/      # Jinja2 page and UI component macros
 tests/
+docs/             # problem statement
 ```
 
 ## Contributing
